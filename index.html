@@ -149,6 +149,22 @@ loadPlayableCharacter();
 // cars
 function makeCar(x,z,color){const g=new THREE.Group();scene.add(g);const body=box(g,0,.75,0,2.1,.72,4,mat(color,.42));box(g,0,1.35,.15,1.65,.75,2.05,mat(0x7c9ba2,.35));for(const xx of [-.9,.9])for(const zz of [-1.25,1.25]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,14),black);w.rotation.z=Math.PI/2;w.position.set(xx,.38,zz);g.add(w)}g.position.set(x,0,z);g.userData={};return g}
 const cars=[makeCar(18,-24,0x202b34),makeCar(-22,18,0x963d2f),makeCar(28,48,0x315b68)];
+
+const pedestrians=[];
+function makePedestrian(x,z,shirtColor,phase){
+ const g=new THREE.Group();scene.add(g);g.position.set(x,0,z);
+ const cloth=mat(shirtColor,.9),trousers=mat(0x252a30,.95),skinTone=mat(0x704632,.9),hairTone=mat(0x111111,.95);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.55,4,8),cloth);body.position.y=1.12;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),skinTone);head.position.y=1.68;g.add(head);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.195,12,8,0,Math.PI*2,0,Math.PI*.52),hairTone);cap.position.y=1.76;g.add(cap);
+ const legs=[];
+ for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.48,3,7),trousers);leg.position.set(side*.12,.48,0);g.add(leg);legs.push(leg);}
+ const arms=[];
+ for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42,3,7),cloth);arm.position.set(side*.31,1.12,0);arm.rotation.z=side*-.12;g.add(arm);arms.push(arm);}
+ pedestrians.push({group:g,legs,arms,phase,speed:.45+((phase*7)%5)*.09,originX:x,originZ:z,radius:2.8});
+}
+makePedestrian(8,-12,0x526b75,.3);makePedestrian(-8,12,0x9b6847,1.4);makePedestrian(38,12,0x536b4a,2.5);makePedestrian(-38,-12,0x7b536c,3.3);makePedestrian(12,38,0x777b82,4.2);makePedestrian(-12,-38,0x9a8b63,5.1);
+
 // street lamps
 for(let i=-90;i<100;i+=28)for(const z of [-13,13]){box(scene,i,3.3,z,.18,6.6,.18,mat(0x30363a));box(scene,i,6.5,z+1,.18,.18,2.1,mat(0x30363a));const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),mat(0xffe2a0));lamp.position.set(i,6.35,z+1.9);scene.add(lamp)}
 // marker workshop
@@ -181,12 +197,22 @@ addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code=
 document.getElementById('run').onclick=()=>{run=!run;document.getElementById('run').textContent=run?'ИДТИ':'БЕГ'};
 document.getElementById('cam').onclick=()=>{camMode=(camMode+1)%2;say(camMode?'Камера ближе':'Камера дальше')};
 document.getElementById('car').onclick=()=>{if(inCar){inCar=false;hero.visible=true;hero.position.copy(currentCar.position);hero.position.x+=2.3;currentCar=null;say('Ты вышел из автомобиля.')}else{let best=null,dist=1e9;for(const c of cars){let d=c.position.distanceTo(hero.position);if(d<dist){dist=d;best=c}}if(best&&dist<5){currentCar=best;inCar=true;hero.visible=false;say('Ты за рулём. Джойстиком управляй машиной.')}else say('Подойди ближе к машине.')}};
-document.getElementById('act').onclick=()=>{if(!inCar&&!done&&hero.position.distanceTo(marker.position)<7){if(missionStage===0){missionStage=1;money+=500;rep++;marker.position.set(-48,0,48);mission.innerHTML='ЗАДАНИЕ 2: ЗАБЕРИ ЗАПЧАСТИ<br>Отправляйся к складу на северо-западе.';say('Доставка завершена! +$500 · +1 репутация. Новое задание отмечено на карте.')}else{missionStage=2;done=true;money+=750;rep+=2;marker.visible=false;mission.innerHTML='ВСЕ ЗАДАНИЯ ВЫПОЛНЕНЫ<br>Награда: $750 · +2 репутации. Город открыт для исследования.';say('Запчасти доставлены! +$750 · +2 репутации. Кампания пройдена!')}saveGame()}else if(!inCar&&characterActions.wave){playCharacterAction('wave',.15);say('Персонаж приветствует прохожих.')}else if(done)say('Задания завершены. Исследуй город и автомобили.');else say('Доберись до зелёного маркера и нажми ДЕЙСТВИЕ.')};
+document.getElementById('act').onclick=()=>{if(!inCar&&!done&&hero.position.distanceTo(marker.position)<7){if(missionStage===0){missionStage=1;money+=500;rep++;marker.position.set(-48,0,48);mission.innerHTML='ЗАДАНИЕ 2: ЗАБЕРИ ЗАПЧАСТИ<br>Отправляйся к складу на северо-западе.';say('Доставка завершена! +$500 · +1 репутация. Новое задание отмечено на карте.')}else{missionStage=2;done=true;money+=750;rep+=2;marker.visible=false;mission.innerHTML='ВСЕ ЗАДАНИЯ ВЫПОЛНЕНЫ<br>Награда: $750 · +2 репутации. Город открыт для исследования.';say('Запчасти доставлены! +$750 · +2 репутации. Кампания пройдена!')}saveGame()}else if(!inCar){const nearby=pedestrians.find(p=>p.group.position.distanceTo(hero.position)<4);if(nearby){const lines=['Салам! Хорошая погода сегодня.','Слышал, у автомастерской есть работа.','Будь осторожен на дороге.','В городе скоро откроется новый магазин.','Удачи тебе, брат!'];say(lines[Math.floor(Math.random()*lines.length)]);}else if(characterActions.wave){playCharacterAction('wave',.15);say('Персонаж приветствует прохожих.')}else say('Подойди к прохожему, чтобы поговорить.')}else if(done)say('Задания завершены. Исследуй город и автомобили.');else say('Доберись до зелёного маркера и нажми ДЕЙСТВИЕ.')};
 const clock=new THREE.Clock();let lastSaveTick=0;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  let kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),ky=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);let x=Math.abs(joy.x)>0.05?joy.x:kx,y=Math.abs(joy.y)>0.05?joy.y:ky;if(inCar){if(Math.abs(x)+Math.abs(y)>.08){currentCar.rotation.y-=x*dt*1.8;const forward=new THREE.Vector3(Math.sin(currentCar.rotation.y),0,Math.cos(currentCar.rotation.y));currentCar.position.addScaledVector(forward,-y*dt*(run?23:14));currentCar.position.x=THREE.MathUtils.clamp(currentCar.position.x,-112,112);currentCar.position.z=THREE.MathUtils.clamp(currentCar.position.z,-112,112)}}
  else if(Math.abs(x)+Math.abs(y)>.08){const speed=dt*(run?10:6);const forward=new THREE.Vector3(x,0,y);forward.applyAxisAngle(new THREE.Vector3(0,1,0),angle);hero.position.add(forward.multiplyScalar(speed));hero.position.x=THREE.MathUtils.clamp(hero.position.x,-112,112);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-112,112);hero.rotation.y=Math.atan2(forward.x,forward.z)}
  const isWalking=!inCar&&(Math.abs(x)+Math.abs(y)>.08);
+ pedestrians.forEach(p=>{
+   p.phase+=dt*p.speed;
+   p.group.position.x=p.originX+Math.sin(p.phase)*p.radius;
+   p.group.position.z=p.originZ+Math.cos(p.phase)*p.radius;
+   p.group.rotation.y=Math.atan2(Math.cos(p.phase),-Math.sin(p.phase));
+   const step=Math.sin(p.phase*5)*.38;
+   p.legs[0].rotation.x=step;p.legs[1].rotation.x=-step;
+   p.arms[0].rotation.x=-step*.65;p.arms[1].rotation.x=step*.65;
+ });
+
  if(characterMixer){characterMixer.update(dt);if(!isWalking){if(activeCharacterAction!==characterActions.wave)playCharacterAction('idle');}else{playCharacterAction(run?'run':'walk');if(activeCharacterAction)activeCharacterAction.timeScale=run?1.55:1;}}
  walkBlend=THREE.MathUtils.lerp(walkBlend,isWalking?1:0,Math.min(1,dt*9));
  if(walkBlend>.01){
