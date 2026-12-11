@@ -60,34 +60,69 @@ for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
 }
 // sidewalks, palms
 for(let i=-105;i<=105;i+=18){for(const z of [-11,11]){box(scene,i,.05,z,7,.22,2.8,sidewalk);const trunk=box(scene,i,2.2,z+ (z>0?2:-2),.38,4.4,.38,mat(0x715338));const crown=new THREE.Mesh(new THREE.SphereGeometry(2.3,8,6),mat(0x315b3c));crown.position.set(i,4.8,z+(z>0?2:-2));crown.scale.set(1.1,.55,1);crown.castShadow=true;scene.add(crown)}}
-// Персонаж с отдельными суставами для настоящей анимации ходьбы
+// Детализированный персонаж с плавной анатомией и анимируемыми суставами
 const hero=new THREE.Group();scene.add(hero);
-const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.62,5,10),black);
-torso.position.y=1.25;torso.castShadow=true;hero.add(torso);
-const jacket=new THREE.Mesh(new THREE.BoxGeometry(.98,.94,.56),black);
-jacket.position.set(0,1.35,0);jacket.castShadow=true;hero.add(jacket);
-const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.2,.82,.025),plaid);
-shirtFront.position.set(0,1.36,-.294);hero.add(shirtFront);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),skin);
-head.position.y=2.08;head.scale.set(1,.98,.95);head.castShadow=true;hero.add(head);
-const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.345,16,8,0,Math.PI*2,0,Math.PI*.52),hair);
-hairCap.position.set(0,2.19,0);hero.add(hairCap);
-const beardMesh=new THREE.Mesh(new THREE.SphereGeometry(.28,14,10),beard);
-beardMesh.position.set(0,1.91,-.12);beardMesh.scale.set(1,.78,.78);hero.add(beardMesh);
+const skinMat=mat(0x3b2118,.72),skinLight=mat(0x573126,.7),skinDark=mat(0x24130f,.8);
+const hairMat=mat(0x090909,.92),beardMat=mat(0x100d0c,.9);
+const jacketMat=mat(0x171b20,.8),jacketEdge=mat(0x343b43,.8);
+const pantsMat=mat(0x20252d,.9),shoeMat=mat(0x090b0e,.85);
+const eyeWhite=mat(0xe8e4dc,.35),eyeMat=mat(0x17100d,.25),lipMat=mat(0x28120f,.7);
+function sphere(parent,x,y,z,sx,sy,sz,m,seg=20){const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,Math.floor(seg*.7))),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function capsule(parent,x,y,z,r,len,m){const o=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,12),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+// torso and jacket
+const torso=sphere(hero,0,1.25,0,.47,.62,.29,jacketMat,24);
+const jacket=sphere(hero,0,1.35,0,.49,.52,.30,jacketMat,24);
+sphere(hero,0,.91,0,.34,.28,.24,pantsMat,20);
+capsule(hero,0,1.91,0,.135,.16,skinMat);
+sphere(hero,0,1.88,-.015,.23,.12,.22,jacketEdge,18);
+box(hero,0,1.38,-.302,.025,.76,.018,mat(0x92979a,.55));
+for(const side of [-1,1]){
+ sphere(hero,side*.47,1.68,0,.17,.18,.23,jacketMat,18);
+ sphere(hero,side*.48,1.34,0,.17,.39,.19,jacketMat,18);
+}
+// face, ears and jaw
+const head=sphere(hero,0,2.17,-.015,.32,.405,.29,skinMat,28);
+sphere(hero,-.33,2.17,-.01,.075,.12,.075,skinLight,16);
+sphere(hero,.33,2.17,-.01,.075,.12,.075,skinLight,16);
+sphere(hero,0,2.02,-.035,.265,.235,.245,skinMat,24);
+sphere(hero,-.19,2.12,-.22,.12,.12,.07,skinLight,16);
+sphere(hero,.19,2.12,-.22,.12,.12,.07,skinLight,16);
+// close-cropped hair with a shaped hairline
+const hairCap=sphere(hero,0,2.43,.005,.325,.19,.30,hairMat,24);
+for(let i=0;i<18;i++){const a=i/18*Math.PI*2;sphere(hero,Math.cos(a)*.29,2.39,Math.sin(a)*.25,.045,.065,.045,hairMat,10)}
+// eyes, eyebrows, nose and lips
+for(const side of [-1,1]){
+ sphere(hero,side*.125,2.245,-.278,.082,.035,.025,skinDark,14);
+ sphere(hero,side*.125,2.205,-.286,.060,.035,.025,eyeWhite,14);
+ sphere(hero,side*.125,2.205,-.309,.027,.029,.015,eyeMat,12);
+ sphere(hero,side*.125,2.255,-.302,.09,.027,.025,hairMat,14);
+}
+sphere(hero,0,2.145,-.32,.055,.10,.065,skinLight,16);
+sphere(hero,0,2.105,-.366,.075,.045,.045,skinMat,14);
+sphere(hero,0,2.015,-.275,.13,.035,.025,lipMat,14);
+// neat short beard
+const beardMesh=sphere(hero,0,1.99,-.20,.235,.105,.13,beardMat,20);
+sphere(hero,-.19,2.035,-.17,.065,.10,.08,beardMat,14);
+sphere(hero,.19,2.035,-.17,.065,.10,.08,beardMat,14);
 const armPivots=[],legPivots=[];
 for(const side of [-1,1]){
- const armPivot=new THREE.Group();armPivot.position.set(side*.57,1.72,0);hero.add(armPivot);
- const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.57,4,8),black);
- arm.position.set(0,-.37,0);arm.castShadow=true;armPivot.add(arm);armPivots.push(armPivot);
- const legPivot=new THREE.Group();legPivot.position.set(side*.24,.78,0);hero.add(legPivot);
- const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.62,4,8),mat(0x20252a));
- leg.position.set(0,-.34,0);leg.castShadow=true;legPivot.add(leg);
- const foot=box(legPivot,0,-.72,-.07,.32,.2,.58,black);foot.castShadow=true;
+ const armPivot=new THREE.Group();armPivot.position.set(side*.49,1.72,0);hero.add(armPivot);
+ sphere(armPivot,0,-.10,0,.17,.20,.18,jacketMat,18);
+ capsule(armPivot,0,-.39,0,.135,.34,jacketMat);
+ sphere(armPivot,0,-.62,-.005,.125,.13,.13,jacketEdge,16);
+ capsule(armPivot,0,-.80,-.01,.105,.26,jacketMat);
+ sphere(armPivot,0,-.99,-.035,.105,.12,.11,skinMat,16);
+ for(let f=0;f<4;f++)capsule(armPivot,-.055+f*.036,-1.085,-.05,.018,.055,skinMat);
+ armPivots.push(armPivot);
+ const legPivot=new THREE.Group();legPivot.position.set(side*.23,.91,0);hero.add(legPivot);
+ capsule(legPivot,0,-.30,0,.175,.42,pantsMat);
+ sphere(legPivot,0,-.55,0,.16,.15,.16,pantsMat,16);
+ capsule(legPivot,0,-.78,0,.145,.34,pantsMat);
+ sphere(legPivot,0,-.99,-.065,.17,.12,.25,shoeMat,18);
+ sphere(legPivot,0,-1.045,-.16,.17,.065,.15,mat(0x24282d,.8),16);
  legPivots.push(legPivot);
 }
-// beard detail
-const nose=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),skin);
-nose.position.set(0,2.04,-.32);hero.add(nose);
+const nose=sphere(hero,0,2.04,-.32,.055,.07,.055,skinLight,16);
 hero.position.set(0,0,0);
 let walkPhase=0,walkBlend=0;
 // cars
