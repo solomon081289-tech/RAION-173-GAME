@@ -131,7 +131,7 @@ let walkPhase=0,walkBlend=0;
 let characterMixer=null,characterActions={},activeCharacterAction=null,characterModelReady=false;
 function playCharacterAction(name,fade=.22){const next=characterActions[name];if(!next||next===activeCharacterAction)return;next.reset().fadeIn(fade).play();if(activeCharacterAction)activeCharacterAction.fadeOut(fade);activeCharacterAction=next;}
 function loadPlayableCharacter(){
- if(!THREE.GLTFLoader){say('GLTFLoader недоступен. Оставлена резервная модель.');return;}
+ if(typeof GLTFLoader==='undefined'){say('GLTFLoader недоступен. Оставлена резервная модель.');return;}
  const ktx2Loader=new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/libs/basis/').detectSupport(renderer);
  const loader=new GLTFLoader().setKTX2Loader(ktx2Loader).setMeshoptDecoder(MeshoptDecoder);
  loader.load('https://tevy.dev/models/casual-walker/v1/lod1.glb',gltf=>{
