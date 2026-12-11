@@ -30,19 +30,19 @@ button.green{background:#b6d66d;color:#18220e}
 <div id="stick"><div id="nub"></div></div>
 <div id="buttons"><button id="car">МАШИНА</button><button id="run" class="green">БЕГ</button><button id="act">ДЕЙСТВИЕ</button><button id="cam">КАМЕРА</button></div>
 <div id="tip">Телефон: джойстик и кнопки · ПК: WASD / стрелки, Shift, E, Space, C</div><div id="toast"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'"></script>
 <script>
 
 const host=document.getElementById('game'),loading=document.getElementById('loading');
-if(typeof THREE==='undefined'){document.getElementById('loadError').style.display='block';throw new Error('Three.js library did not load');}
-window.addEventListener('error',e=>{if(loading.style.display!=='none'){document.getElementById('loadError').style.display='block';document.getElementById('loadError').textContent='Ошибка запуска: '+(e.message||'неизвестная ошибка')+'. Проверь интернет и открой файл в Safari или Chrome.';}});
+window.addEventListener('error',e=>{if(loading.style.display!=='none'){const box=document.getElementById('loadError');box.style.display='block';box.textContent='Ошибка запуска: '+(e.message||'неизвестная ошибка')+'. Открой игру в Safari и проверь интернет.';}});
+if(typeof THREE==='undefined'){const box=document.getElementById('loadError');box.style.display='block';box.textContent='Не загрузился 3D-движок. Проверь интернет и обнови страницу.';throw new Error('Three.js library did not load');}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb6c4);scene.fog=new THREE.Fog(0x9bb6c4,65,230);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);if(THREE.SRGBColorSpace)renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);const renderer=new THREE.WebGLRenderer({antialias:!mobile,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.35));renderer.setSize(innerWidth,innerHeight);if(THREE.SRGBColorSpace)renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=false;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f2ff,0x59604b,2));
-const sun=new THREE.DirectionalLight(0xffe0b1,2.2);sun.position.set(-35,65,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe0b1,2.2);sun.position.set(-35,65,35);sun.castShadow=false;scene.add(sun);
 const mat=(color,rough=.85)=>new THREE.MeshStandardMaterial({color,roughness:rough});
-const grass=mat(0x657b58),asphalt=mat(0x353b40),sidewalk=mat(0xb9b09a),white=mat(0xe4dfc9),black=mat(0x17191d),skin=mat(0xc69778),beard=mat(0x30241f),hair=mat(0x4a382e),shirt=mat(0x343b3c),plaid=mat(0xaaa18c);
+const grass=mat(0x657b58),asphalt=mat(0x353b40),sidewalk=mat(0xb9b09a),white=mat(0xe4dfc9),black=mat(0x17191d),skin=mat(0x24150f),beard=mat(0x090909),hair=mat(0x080808),shirt=mat(0x343b3c),plaid=mat(0xaaa18c);
 function box(parent,x,y,z,sx,sy,sz,m){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function ground(x,z,sx,sz,m){const o=box(scene,x,-.35,z,sx,.5,sz,m);o.receiveShadow=true;return o}
 ground(0,0,240,240,grass);
