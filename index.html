@@ -30,8 +30,8 @@ button.green{background:#b6d66d;color:#18220e}
 <div id="stick"><div id="nub"></div></div>
 <div id="buttons"><button id="car">МАШИНА</button><button id="run" class="green">БЕГ</button><button id="act">ДЕЙСТВИЕ</button><button id="cam">КАМЕРА</button></div>
 <div id="tip">Телефон: джойстик и кнопки · ПК: WASD / стрелки, Shift, E, Space, C</div><div id="toast"></div>
-<script type="module">
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js";
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'"></script>
+<script>
 
 const host=document.getElementById('game'),loading=document.getElementById('loading');
 window.addEventListener('error',e=>{if(loading.style.display!=='none'){const box=document.getElementById('loadError');box.style.display='block';box.textContent='Ошибка запуска: '+(e.message||'неизвестная ошибка')+'. Открой игру в Safari и проверь интернет.';}});
