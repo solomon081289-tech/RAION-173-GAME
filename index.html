@@ -144,8 +144,8 @@ function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({money,rep,
 function loadGame(){try{const v=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(v){money=Number(v.money)||250;rep=Number(v.rep)||0;health=Number(v.health)||100;done=!!v.done;if(v.hero){hero.position.set(Number(v.hero.x)||0,0,Number(v.hero.z)||0)}if(done){marker.visible=false;mission.innerHTML='ЗАДАНИЕ ВЫПОЛНЕНО<br>Первая доставка завершена. Награда сохранена.'}}}catch(e){}}
 loadGame();
 const stick=document.getElementById('stick'),nub=document.getElementById('nub');let dragging=false;
-function joyMove(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy),lim=39;let x=dx,y=dy;if(m>lim){x=x/m*lim;y=y/m*lim}joy.x=x/lim;joy.y=y/lim;nub.style.left=34+x+'px';nub.style.top=34+y+'px'}
-stick.onpointerdown=e=>{dragging=true;stick.setPointerCapture(e.pointerId);joyMove(e)};stick.onpointermove=e=>{if(dragging)joyMove(e)};function joyStop(){dragging=false;joy={x:0,y:0};nub.style.left='34px';nub.style.top='34px'}stick.onpointerup=joyStop;stick.onpointercancel=joyStop;
+function joyMove(e){const r=stick.getBoundingClientRect(),base=(stick.clientWidth-nub.offsetWidth)/2,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy),lim=Math.min(39,(stick.clientWidth-nub.offsetWidth)/2);let x=dx,y=dy;if(m>lim){x=x/m*lim;y=y/m*lim}joy.x=x/lim;joy.y=y/lim;nub.style.left=base+x+'px';nub.style.top=base+y+'px'}
+stick.onpointerdown=e=>{dragging=true;stick.setPointerCapture(e.pointerId);joyMove(e)};stick.onpointermove=e=>{if(dragging)joyMove(e)};function joyStop(){dragging=false;joy={x:0,y:0};const base=(stick.clientWidth-nub.offsetWidth)/2;nub.style.left=base+'px';nub.style.top=base+'px'}stick.onpointerup=joyStop;stick.onpointercancel=joyStop;
 // Клавиатура для ПК и ноутбука
 const keys={};
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
