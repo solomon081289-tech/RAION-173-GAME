@@ -32,9 +32,6 @@ button.green{background:#b6d66d;color:#18220e}
 <div id="tip">Телефон: джойстик и кнопки · ПК: WASD / стрелки, Shift, E, Space, C</div><div id="toast"></div>
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js";
-import { KTX2Loader } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/KTX2Loader.js";
-import { MeshoptDecoder } from "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/libs/meshopt_decoder.module.js";
 
 const host=document.getElementById('game'),loading=document.getElementById('loading');
 window.addEventListener('error',e=>{if(loading.style.display!=='none'){const box=document.getElementById('loadError');box.style.display='block';box.textContent='Ошибка запуска: '+(e.message||'неизвестная ошибка')+'. Открой игру в Safari и проверь интернет.';}});
@@ -129,23 +126,7 @@ const nose=sphere(hero,0,2.04,-.32,.055,.07,.055,skinLight,16);
 hero.position.set(0,0,0);
 let walkPhase=0,walkBlend=0;
 let characterMixer=null,characterActions={},activeCharacterAction=null,characterModelReady=false;
-function playCharacterAction(name,fade=.22){const next=characterActions[name];if(!next||next===activeCharacterAction)return;next.reset().fadeIn(fade).play();if(activeCharacterAction)activeCharacterAction.fadeOut(fade);activeCharacterAction=next;}
-function loadPlayableCharacter(){
- if(typeof GLTFLoader==='undefined'){say('GLTFLoader недоступен. Оставлена резервная модель.');return;}
- const ktx2Loader=new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/libs/basis/').detectSupport(renderer);
- const loader=new GLTFLoader().setKTX2Loader(ktx2Loader).setMeshoptDecoder(MeshoptDecoder);
- loader.load('https://tevy.dev/models/casual-walker/v1/lod1.glb',gltf=>{
-  const model=gltf.scene;model.scale.setScalar(1.73/1.79);model.position.set(0,0,0);
-  model.traverse(node=>{if(!node.isMesh)return;node.castShadow=true;node.receiveShadow=true;const mats=Array.isArray(node.material)?node.material:[node.material];mats.forEach(m=>{if(!m)return;const n=((m.name||'')+' '+(node.name||'')).toLowerCase();if(/skin|face|body|hand|arm|ear|neck/.test(n)&&!/shoe|cloth|hair/.test(n)){if(m.color)m.color.set(0x573326);if(m.roughness!==undefined)m.roughness=.78;}if(/hair|beard/.test(n)&&m.color)m.color.set(0x090909);if(/hood|jacket|shirt|top|cloth|trouser|pant/.test(n)&&m.color)m.color.set(0x202329);m.needsUpdate=true;});});
-  hero.children.forEach(child=>{child.visible=false;});hero.add(model);
-  characterMixer=new THREE.AnimationMixer(model);
-  for(const clip of gltf.animations){const n=clip.name.toLowerCase();if(n.includes('idle'))characterActions.idle=characterMixer.clipAction(clip);else if(n.includes('walk'))characterActions.walk=characterMixer.clipAction(clip);else if(n.includes('wave'))characterActions.wave=characterMixer.clipAction(clip);else if(n.includes('look'))characterActions.look=characterMixer.clipAction(clip);}
-  if(!characterActions.idle&&gltf.animations[0])characterActions.idle=characterMixer.clipAction(gltf.animations[0]);
-  characterActions.run=characterActions.walk;
-  playCharacterAction('idle',0);characterModelReady=true;say('3D-персонаж загружен: ожидание, ходьба, приветствие.');
- },undefined,()=>say('Внешняя 3D-модель не загрузилась. Оставлена резервная модель.'));
-}
-loadPlayableCharacter();
+function playCharacterAction(name,fade=.22){}
 // cars
 function makeCar(x,z,color){const g=new THREE.Group();scene.add(g);const body=box(g,0,.75,0,2.1,.72,4,mat(color,.42));box(g,0,1.35,.15,1.65,.75,2.05,mat(0x7c9ba2,.35));for(const xx of [-.9,.9])for(const zz of [-1.25,1.25]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,14),black);w.rotation.z=Math.PI/2;w.position.set(xx,.38,zz);g.add(w)}g.position.set(x,0,z);g.userData={};return g}
 const cars=[makeCar(18,-24,0x202b34),makeCar(-22,18,0x963d2f),makeCar(28,48,0x315b68)];
