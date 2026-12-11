@@ -31,6 +31,7 @@ button.green{background:#b6d66d;color:#18220e}
 <div id="buttons"><button id="car">МАШИНА</button><button id="run" class="green">БЕГ</button><button id="act">ДЕЙСТВИЕ</button><button id="cam">КАМЕРА</button></div>
 <div id="tip">Телефон: джойстик и кнопки · ПК: WASD / стрелки, Shift, E, Space, C</div><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 
 const host=document.getElementById('game'),loading=document.getElementById('loading');
@@ -125,6 +126,22 @@ for(const side of [-1,1]){
 const nose=sphere(hero,0,2.04,-.32,.055,.07,.055,skinLight,16);
 hero.position.set(0,0,0);
 let walkPhase=0,walkBlend=0;
+let characterMixer=null,characterActions={},activeCharacterAction=null,characterModelReady=false;
+function playCharacterAction(name,fade=.22){const next=characterActions[name];if(!next||next===activeCharacterAction)return;next.reset().fadeIn(fade).play();if(activeCharacterAction)activeCharacterAction.fadeOut(fade);activeCharacterAction=next;}
+function loadPlayableCharacter(){
+ if(!THREE.GLTFLoader){say('GLTFLoader недоступен. Оставлена резервная модель.');return;}
+ const loader=new THREE.GLTFLoader();
+ loader.load('https://tevy.dev/models/casual-walker/v1/lod1.glb',gltf=>{
+  const model=gltf.scene;model.scale.setScalar(1.73/1.79);model.position.set(0,0,0);
+  model.traverse(node=>{if(!node.isMesh)return;node.castShadow=true;node.receiveShadow=true;const mats=Array.isArray(node.material)?node.material:[node.material];mats.forEach(m=>{if(!m)return;const n=((m.name||'')+' '+(node.name||'')).toLowerCase();if(/skin|face|body|hand|arm|ear|neck/.test(n)&&!/shoe|cloth|hair/.test(n)){if(m.color)m.color.set(0x573326);if(m.roughness!==undefined)m.roughness=.78;}if(/hair|beard/.test(n)&&m.color)m.color.set(0x090909);if(/hood|jacket|shirt|top|cloth|trouser|pant/.test(n)&&m.color)m.color.set(0x202329);m.needsUpdate=true;});});
+  hero.children.forEach(child=>{child.visible=false;});hero.add(model);
+  characterMixer=new THREE.AnimationMixer(model);
+  for(const clip of gltf.animations){const n=clip.name.toLowerCase();if(n.includes('idle'))characterActions.idle=characterMixer.clipAction(clip);else if(n.includes('walk'))characterActions.walk=characterMixer.clipAction(clip);else if(n.includes('run'))characterActions.run=characterMixer.clipAction(clip);}
+  if(!characterActions.idle&&gltf.animations[0])characterActions.idle=characterMixer.clipAction(gltf.animations[0]);
+  playCharacterAction('idle',0);characterModelReady=true;say('Новая 3D-модель загружена.');
+ },undefined,()=>say('Внешняя 3D-модель не загрузилась. Оставлена резервная модель.'));
+}
+loadPlayableCharacter();
 // cars
 function makeCar(x,z,color){const g=new THREE.Group();scene.add(g);const body=box(g,0,.75,0,2.1,.72,4,mat(color,.42));box(g,0,1.35,.15,1.65,.75,2.05,mat(0x7c9ba2,.35));for(const xx of [-.9,.9])for(const zz of [-1.25,1.25]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,14),black);w.rotation.z=Math.PI/2;w.position.set(xx,.38,zz);g.add(w)}g.position.set(x,0,z);g.userData={};return g}
 const cars=[makeCar(18,-24,0x202b34),makeCar(-22,18,0x963d2f),makeCar(28,48,0x315b68)];
@@ -166,6 +183,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  let kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),ky=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);let x=Math.abs(joy.x)>0.05?joy.x:kx,y=Math.abs(joy.y)>0.05?joy.y:ky;if(inCar){if(Math.abs(x)+Math.abs(y)>.08){currentCar.rotation.y-=x*dt*1.8;const forward=new THREE.Vector3(Math.sin(currentCar.rotation.y),0,Math.cos(currentCar.rotation.y));currentCar.position.addScaledVector(forward,-y*dt*(run?23:14));currentCar.position.x=THREE.MathUtils.clamp(currentCar.position.x,-112,112);currentCar.position.z=THREE.MathUtils.clamp(currentCar.position.z,-112,112)}}
  else if(Math.abs(x)+Math.abs(y)>.08){const speed=dt*(run?10:6);const forward=new THREE.Vector3(x,0,y);forward.applyAxisAngle(new THREE.Vector3(0,1,0),angle);hero.position.add(forward.multiplyScalar(speed));hero.position.x=THREE.MathUtils.clamp(hero.position.x,-112,112);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-112,112);hero.rotation.y=Math.atan2(forward.x,forward.z)}
  const isWalking=!inCar&&(Math.abs(x)+Math.abs(y)>.08);
+ if(characterMixer){characterMixer.update(dt);if(!isWalking)playCharacterAction('idle');else playCharacterAction(run?'run':'walk');}
  walkBlend=THREE.MathUtils.lerp(walkBlend,isWalking?1:0,Math.min(1,dt*9));
  if(walkBlend>.01){
    walkPhase+=dt*(run?13:8.5);
