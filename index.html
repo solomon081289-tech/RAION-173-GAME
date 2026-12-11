@@ -139,9 +139,10 @@ function loadPlayableCharacter(){
   model.traverse(node=>{if(!node.isMesh)return;node.castShadow=true;node.receiveShadow=true;const mats=Array.isArray(node.material)?node.material:[node.material];mats.forEach(m=>{if(!m)return;const n=((m.name||'')+' '+(node.name||'')).toLowerCase();if(/skin|face|body|hand|arm|ear|neck/.test(n)&&!/shoe|cloth|hair/.test(n)){if(m.color)m.color.set(0x573326);if(m.roughness!==undefined)m.roughness=.78;}if(/hair|beard/.test(n)&&m.color)m.color.set(0x090909);if(/hood|jacket|shirt|top|cloth|trouser|pant/.test(n)&&m.color)m.color.set(0x202329);m.needsUpdate=true;});});
   hero.children.forEach(child=>{child.visible=false;});hero.add(model);
   characterMixer=new THREE.AnimationMixer(model);
-  for(const clip of gltf.animations){const n=clip.name.toLowerCase();if(n.includes('idle'))characterActions.idle=characterMixer.clipAction(clip);else if(n.includes('walk'))characterActions.walk=characterMixer.clipAction(clip);else if(n.includes('run'))characterActions.run=characterMixer.clipAction(clip);}
+  for(const clip of gltf.animations){const n=clip.name.toLowerCase();if(n.includes('idle'))characterActions.idle=characterMixer.clipAction(clip);else if(n.includes('walk'))characterActions.walk=characterMixer.clipAction(clip);else if(n.includes('wave'))characterActions.wave=characterMixer.clipAction(clip);else if(n.includes('look'))characterActions.look=characterMixer.clipAction(clip);}
   if(!characterActions.idle&&gltf.animations[0])characterActions.idle=characterMixer.clipAction(gltf.animations[0]);
-  playCharacterAction('idle',0);characterModelReady=true;say('Новая 3D-модель загружена.');
+  characterActions.run=characterActions.walk;
+  playCharacterAction('idle',0);characterModelReady=true;say('3D-персонаж загружен: ожидание, ходьба, приветствие.');
  },undefined,()=>say('Внешняя 3D-модель не загрузилась. Оставлена резервная модель.'));
 }
 loadPlayableCharacter();
@@ -180,13 +181,13 @@ addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code=
 document.getElementById('run').onclick=()=>{run=!run;document.getElementById('run').textContent=run?'ИДТИ':'БЕГ'};
 document.getElementById('cam').onclick=()=>{camMode=(camMode+1)%2;say(camMode?'Камера ближе':'Камера дальше')};
 document.getElementById('car').onclick=()=>{if(inCar){inCar=false;hero.visible=true;hero.position.copy(currentCar.position);hero.position.x+=2.3;currentCar=null;say('Ты вышел из автомобиля.')}else{let best=null,dist=1e9;for(const c of cars){let d=c.position.distanceTo(hero.position);if(d<dist){dist=d;best=c}}if(best&&dist<5){currentCar=best;inCar=true;hero.visible=false;say('Ты за рулём. Джойстиком управляй машиной.')}else say('Подойди ближе к машине.')}};
-document.getElementById('act').onclick=()=>{if(hero.position.distanceTo(marker.position)<7&&!done){done=true;money+=500;rep++;marker.visible=false;mission.innerHTML='ЗАДАНИЕ ВЫПОЛНЕНО<br>Первая доставка завершена. +$500 · +1 репутация';say('Задание выполнено! +$500, +1 репутация. Прогресс сохранён.');saveGame()}else say('Найди зелёный маркер у автомастерской.')};
+document.getElementById('act').onclick=()=>{if(hero.position.distanceTo(marker.position)<7&&!done){done=true;money+=500;rep++;marker.visible=false;mission.innerHTML='ЗАДАНИЕ ВЫПОЛНЕНО<br>Первая доставка завершена. +$500 · +1 репутация';say('Задание выполнено! +$500, +1 репутация. Прогресс сохранён.');saveGame()}else if(!inCar&&characterActions.wave){playCharacterAction('wave',.15);say('Персонаж приветствует прохожих.')}else say('Найди зелёный маркер у автомастерской.')};
 const clock=new THREE.Clock();let lastSaveTick=0;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  let kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),ky=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);let x=Math.abs(joy.x)>0.05?joy.x:kx,y=Math.abs(joy.y)>0.05?joy.y:ky;if(inCar){if(Math.abs(x)+Math.abs(y)>.08){currentCar.rotation.y-=x*dt*1.8;const forward=new THREE.Vector3(Math.sin(currentCar.rotation.y),0,Math.cos(currentCar.rotation.y));currentCar.position.addScaledVector(forward,-y*dt*(run?23:14));currentCar.position.x=THREE.MathUtils.clamp(currentCar.position.x,-112,112);currentCar.position.z=THREE.MathUtils.clamp(currentCar.position.z,-112,112)}}
  else if(Math.abs(x)+Math.abs(y)>.08){const speed=dt*(run?10:6);const forward=new THREE.Vector3(x,0,y);forward.applyAxisAngle(new THREE.Vector3(0,1,0),angle);hero.position.add(forward.multiplyScalar(speed));hero.position.x=THREE.MathUtils.clamp(hero.position.x,-112,112);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-112,112);hero.rotation.y=Math.atan2(forward.x,forward.z)}
  const isWalking=!inCar&&(Math.abs(x)+Math.abs(y)>.08);
- if(characterMixer){characterMixer.update(dt);if(!isWalking)playCharacterAction('idle');else playCharacterAction(run?'run':'walk');}
+ if(characterMixer){characterMixer.update(dt);if(!isWalking){if(activeCharacterAction!==characterActions.wave)playCharacterAction('idle');}else{playCharacterAction(run?'run':'walk');if(activeCharacterAction)activeCharacterAction.timeScale=run?1.55:1;}}
  walkBlend=THREE.MathUtils.lerp(walkBlend,isWalking?1:0,Math.min(1,dt*9));
  if(walkBlend>.01){
    walkPhase+=dt*(run?13:8.5);
