@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101820"><meta name="description" content="РАЙОН 173: современная 3D-игра с открытым городом для телефона и компьютера."><title>РАЙОН 173 | 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.panel{background:#101820d9;border:1px solid #ffffff30;border-radius:12px;padding:9px 12px;box-shadow:0 3px 14px #0005}
+#logo{font-size:14px;font-weight:900;letter-spacing:1px;color:#d5ee91}#stats{text-align:right;font-size:12px;line-height:1.5}
+#mission{position:fixed;top:75px;left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;font-size:12px;line-height:1.4}
+#minimap{position:fixed;right:12px;top:112px;width:128px;height:128px;border:1px solid #ffffff55;border-radius:14px;background:#101820cc;box-shadow:0 3px 14px #0005;pointer-events:none}
+#stick{position:fixed;left:22px;bottom:24px;width:118px;height:118px;border:2px solid #ffffff77;background:#10182088;border-radius:50%;touch-action:none}
+#nub{position:absolute;left:34px;top:34px;width:46px;height:46px;border-radius:50%;background:#d5ee91dd;border:2px solid white}
+#buttons{position:fixed;right:16px;bottom:20px;display:grid;grid-template-columns:64px 64px;gap:10px}
+button{border:1px solid #ffffffaa;background:#14222de8;color:#fff;border-radius:50%;width:64px;height:64px;font-size:11px;font-weight:bold;touch-action:manipulation}
+button.green{background:#b6d66d;color:#18220e}
+#tip{position:fixed;bottom:7px;left:50%;transform:translateX(-50%);font-size:10px;color:#fff9;background:#101820aa;padding:5px 9px;border-radius:20px;white-space:nowrap;pointer-events:none}
+#toast{display:none;position:fixed;top:43%;left:50%;transform:translate(-50%,-50%);background:#101820ed;border:1px solid #d5ee91;border-radius:12px;padding:13px 16px;text-align:center;max-width:85vw;font-size:14px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#111820;color:#d5ee91;font-weight:bold;z-index:5}
+@media (min-width:800px){#stick{left:28px;bottom:28px}#buttons{right:28px;bottom:28px}#minimap{width:150px;height:150px;top:100px;right:20px}#tip{font-size:12px}}
+@media (max-width:420px){#minimap{width:94px;height:94px;top:105px;right:8px}#mission{top:68px;font-size:10px;max-width:68vw}#stats{font-size:10px}#stick{width:108px;height:108px;left:12px;bottom:18px}#nub{left:30px;top:30px}#buttons{right:10px;bottom:16px;grid-template-columns:58px 58px;gap:7px}button{width:58px;height:58px;font-size:9px}#tip{font-size:8px;max-width:94vw;white-space:normal;text-align:center}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="loading"><div style="text-align:center;padding:24px">ЗАГРУЗКА РАЙОНА 173…<div id="loadError" style="display:none;margin-top:18px;color:#fff;font-size:14px;line-height:1.5;font-weight:normal">Не удалось загрузить 3D-движок. Проверь интернет и открой файл в Safari или Chrome, а не в окне предпросмотра.</div></div></div>
+<div id="top"><div class="panel"><div id="logo">РАЙОН 173</div><div style="font-size:9px;color:#b7c2ba;margin-top:3px">MODERN OPEN WORLD • MOBILE + PC</div></div><div class="panel" id="stats">Деньги: $250<br>Здоровье: 100<br>Репутация: 0</div></div>
+<div id="mission" class="panel">ЗАДАНИЕ 1 · ПЕРВАЯ ДОСТАВКА<br>Доберись до автомастерской. Следуй к зелёному маркеру.</div><canvas id="minimap" width="150" height="150" aria-label="Мини-карта города"></canvas>
+<div id="stick"><div id="nub"></div></div>
+<div id="buttons"><button id="car">МАШИНА</button><button id="run" class="green">БЕГ</button><button id="act">ДЕЙСТВИЕ</button><button id="cam">КАМЕРА</button></div>
+<div id="tip">Телефон: джойстик и кнопки · ПК: WASD / стрелки, Shift, E, Space, C</div><div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js"></script>
+<script>
+
+const host=document.getElementById('game'),loading=document.getElementById('loading');
+if(typeof THREE==='undefined'){document.getElementById('loadError').style.display='block';throw new Error('Three.js library did not load');}
+window.addEventListener('error',e=>{if(loading.style.display!=='none'){document.getElementById('loadError').style.display='block';document.getElementById('loadError').textContent='Ошибка запуска: '+(e.message||'неизвестная ошибка')+'. Проверь интернет и открой файл в Safari или Chrome.';}});
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb6c4);scene.fog=new THREE.Fog(0x9bb6c4,65,230);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);if(THREE.SRGBColorSpace)renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe5f2ff,0x59604b,2));
+const sun=new THREE.DirectionalLight(0xffe0b1,2.2);sun.position.set(-35,65,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(color,rough=.85)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const grass=mat(0x657b58),asphalt=mat(0x353b40),sidewalk=mat(0xb9b09a),white=mat(0xe4dfc9),black=mat(0x17191d),skin=mat(0xc69778),beard=mat(0x30241f),hair=mat(0x4a382e),shirt=mat(0x343b3c),plaid=mat(0xaaa18c);
+function box(parent,x,y,z,sx,sy,sz,m){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function ground(x,z,sx,sz,m){const o=box(scene,x,-.35,z,sx,.5,sz,m);o.receiveShadow=true;return o}
+ground(0,0,240,240,grass);
+ground(0,0,18,240,asphalt);ground(0,0,240,18,asphalt);
+ground(42,0,12,240,asphalt);ground(-42,0,12,240,asphalt);ground(0,42,240,12,asphalt);ground(0,-42,240,12,asphalt);
+for(let i=-110;i<=110;i+=12){box(scene,i,.0,0,.22,.03,1.9,white);box(scene,0,.0,i,1.9,.03,.22,white)}
+// city blocks
+const buildingColors=[0xb49a78,0x9d9a87,0xb6a17f,0x8b9884,0xa78a70,0xc0ae91];
+for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
+ if(Math.abs(gx)<=1||Math.abs(gz)<=1)continue;
+ const x=gx*25,z=gz*25,w=13+(Math.abs(gx*gz)%4)*2,d=13+(Math.abs(gx+gz)%3)*2,h=7+(Math.abs(gx*7+gz*3)%4)*2;
+ const b=box(scene,x,h/2,z,w,h,d,mat(buildingColors[Math.abs(gx+gz*2)%buildingColors.length])); 
+ for(let yy=2;yy<h-1;yy+=2.8)for(let xx=-w/2+1.5;xx<w/2-1;xx+=3.3){box(scene,x+xx,yy,z+d/2+.04,1.25,1.25,.08,mat(0x536b73,.4));}
+ box(scene,x,h+.18,z,w+.5,.35,d+.5,mat(0x544c43));
+}
+// sidewalks, palms
+for(let i=-105;i<=105;i+=18){for(const z of [-11,11]){box(scene,i,.05,z,7,.22,2.8,sidewalk);const trunk=box(scene,i,2.2,z+ (z>0?2:-2),.38,4.4,.38,mat(0x715338));const crown=new THREE.Mesh(new THREE.SphereGeometry(2.3,8,6),mat(0x315b3c));crown.position.set(i,4.8,z+(z>0?2:-2));crown.scale.set(1.1,.55,1);crown.castShadow=true;scene.add(crown)}}
+// Персонаж с отдельными суставами для настоящей анимации ходьбы
+const hero=new THREE.Group();scene.add(hero);
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.62,5,10),black);
+torso.position.y=1.25;torso.castShadow=true;hero.add(torso);
+const jacket=new THREE.Mesh(new THREE.BoxGeometry(.98,.94,.56),black);
+jacket.position.set(0,1.35,0);jacket.castShadow=true;hero.add(jacket);
+const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.2,.82,.025),plaid);
+shirtFront.position.set(0,1.36,-.294);hero.add(shirtFront);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),skin);
+head.position.y=2.08;head.scale.set(1,.98,.95);head.castShadow=true;hero.add(head);
+const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.345,16,8,0,Math.PI*2,0,Math.PI*.52),hair);
+hairCap.position.set(0,2.19,0);hero.add(hairCap);
+const beardMesh=new THREE.Mesh(new THREE.SphereGeometry(.28,14,10),beard);
+beardMesh.position.set(0,1.91,-.12);beardMesh.scale.set(1,.78,.78);hero.add(beardMesh);
+const armPivots=[],legPivots=[];
+for(const side of [-1,1]){
+ const armPivot=new THREE.Group();armPivot.position.set(side*.57,1.72,0);hero.add(armPivot);
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.57,4,8),black);
+ arm.position.set(0,-.37,0);arm.castShadow=true;armPivot.add(arm);armPivots.push(armPivot);
+ const legPivot=new THREE.Group();legPivot.position.set(side*.24,.78,0);hero.add(legPivot);
+ const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.62,4,8),mat(0x20252a));
+ leg.position.set(0,-.34,0);leg.castShadow=true;legPivot.add(leg);
+ const foot=box(legPivot,0,-.72,-.07,.32,.2,.58,black);foot.castShadow=true;
+ legPivots.push(legPivot);
+}
+// beard detail
+const nose=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),skin);
+nose.position.set(0,2.04,-.32);hero.add(nose);
+hero.position.set(0,0,0);
+let walkPhase=0,walkBlend=0;
+// cars
+function makeCar(x,z,color){const g=new THREE.Group();scene.add(g);const body=box(g,0,.75,0,2.1,.72,4,mat(color,.42));box(g,0,1.35,.15,1.65,.75,2.05,mat(0x7c9ba2,.35));for(const xx of [-.9,.9])for(const zz of [-1.25,1.25]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,14),black);w.rotation.z=Math.PI/2;w.position.set(xx,.38,zz);g.add(w)}g.position.set(x,0,z);g.userData={};return g}
+const cars=[makeCar(5,-6,0x202b34),makeCar(-17,5,0x963d2f),makeCar(22,45,0x315b68)];
+// street lamps
+for(let i=-90;i<100;i+=28)for(const z of [-13,13]){box(scene,i,3.3,z,.18,6.6,.18,mat(0x30363a));box(scene,i,6.5,z+1,.18,.18,2.1,mat(0x30363a));const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),mat(0xffe2a0));lamp.position.set(i,6.35,z+1.9);scene.add(lamp)}
+// marker workshop
+const marker=new THREE.Group();scene.add(marker);marker.position.set(48,0,-12);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2,.14,8,28),mat(0xb9f05d));ring.rotation.x=Math.PI/2;ring.position.y=.2;marker.add(ring);
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,4,8),new THREE.MeshBasicMaterial({color:0xb9f05d,transparent:true,opacity:.45}));beam.position.y=2;marker.add(beam);
+const markerLabel=box(marker,0,4.3,0,1.2,.12,.12,mat(0xb9f05d));
+let money=250,rep=0,health=100,done=false,inCar=false,currentCar=null,run=false,joy={x:0,y:0},angle=0,camMode=0;
+const stats=document.getElementById('stats'),mission=document.getElementById('mission'),toast=document.getElementById('toast');let toastT=0;
+function say(t){toast.textContent=t;toast.style.display='block';toastT=150}
+function updateHud(){stats.innerHTML=`Деньги: $${money}<br>Здоровье: ${health}<br>Репутация: ${rep}`}
+const SAVE_KEY='raion173-save-v2';
+function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({money,rep,health,done,hero:{x:hero.position.x,z:hero.position.z}}))}catch(e){}}
+function loadGame(){try{const v=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(v){money=Number(v.money)||250;rep=Number(v.rep)||0;health=Number(v.health)||100;done=!!v.done;if(v.hero){hero.position.set(Number(v.hero.x)||0,0,Number(v.hero.z)||0)}if(done){marker.visible=false;mission.innerHTML='ЗАДАНИЕ ВЫПОЛНЕНО<br>Первая доставка завершена. Награда сохранена.'}}}catch(e){}}
+loadGame();
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let dragging=false;
+function joyMove(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy),lim=39;let x=dx,y=dy;if(m>lim){x=x/m*lim;y=y/m*lim}joy.x=x/lim;joy.y=y/lim;nub.style.left=34+x+'px';nub.style.top=34+y+'px'}
+stick.onpointerdown=e=>{dragging=true;stick.setPointerCapture(e.pointerId);joyMove(e)};stick.onpointermove=e=>{if(dragging)joyMove(e)};function joyStop(){dragging=false;joy={x:0,y:0};nub.style.left='34px';nub.style.top='34px'}stick.onpointerup=joyStop;stick.onpointercancel=joyStop;
+// Клавиатура для ПК и ноутбука
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+ if(e.repeat)return;
+ if(e.code==='ShiftLeft'||e.code==='ShiftRight'){run=true;document.getElementById('run').textContent='ИДТИ'}
+ if(e.code==='KeyE')document.getElementById('car').click();
+ if(e.code==='Space')document.getElementById('act').click();
+ if(e.code==='KeyC')document.getElementById('cam').click();
+});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight'){run=false;document.getElementById('run').textContent='БЕГ'}});
+
+document.getElementById('run').onclick=()=>{run=!run;document.getElementById('run').textContent=run?'ИДТИ':'БЕГ'};
+document.getElementById('cam').onclick=()=>{camMode=(camMode+1)%2;say(camMode?'Камера ближе':'Камера дальше')};
+document.getElementById('car').onclick=()=>{if(inCar){inCar=false;hero.visible=true;hero.position.copy(currentCar.position);hero.position.x+=2.3;currentCar=null;say('Ты вышел из автомобиля.')}else{let best=null,dist=1e9;for(const c of cars){let d=c.position.distanceTo(hero.position);if(d<dist){dist=d;best=c}}if(best&&dist<5){currentCar=best;inCar=true;hero.visible=false;say('Ты за рулём. Джойстиком управляй машиной.')}else say('Подойди ближе к машине.')}};
+document.getElementById('act').onclick=()=>{if(hero.position.distanceTo(marker.position)<7&&!done){done=true;money+=500;rep++;marker.visible=false;mission.innerHTML='ЗАДАНИЕ ВЫПОЛНЕНО<br>Первая доставка завершена. +$500 · +1 репутация';say('Задание выполнено! +$500, +1 репутация. Прогресс сохранён.');saveGame()}else say('Найди зелёный маркер у автомастерской.')};
+const clock=new THREE.Clock();let lastSaveTick=0;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ let kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),ky=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);let x=Math.abs(joy.x)>0.05?joy.x:kx,y=Math.abs(joy.y)>0.05?joy.y:ky;if(inCar){if(Math.abs(x)+Math.abs(y)>.08){currentCar.rotation.y-=x*dt*1.8;const forward=new THREE.Vector3(Math.sin(currentCar.rotation.y),0,Math.cos(currentCar.rotation.y));currentCar.position.addScaledVector(forward,-y*dt*(run?23:14));currentCar.position.x=THREE.MathUtils.clamp(currentCar.position.x,-112,112);currentCar.position.z=THREE.MathUtils.clamp(currentCar.position.z,-112,112)}}
+ else if(Math.abs(x)+Math.abs(y)>.08){const speed=dt*(run?10:6);const forward=new THREE.Vector3(x,0,y);forward.applyAxisAngle(new THREE.Vector3(0,1,0),angle);hero.position.add(forward.multiplyScalar(speed));hero.position.x=THREE.MathUtils.clamp(hero.position.x,-112,112);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-112,112);hero.rotation.y=Math.atan2(forward.x,forward.z)}
+ const isWalking=!inCar&&(Math.abs(x)+Math.abs(y)>.08);
+ walkBlend=THREE.MathUtils.lerp(walkBlend,isWalking?1:0,Math.min(1,dt*9));
+ if(walkBlend>.01){
+   walkPhase+=dt*(run?13:8.5);
+   const swing=Math.sin(walkPhase)*.62*walkBlend;
+   legPivots[0].rotation.x=swing;legPivots[1].rotation.x=-swing;
+   armPivots[0].rotation.x=-swing*.72;armPivots[1].rotation.x=swing*.72;
+   const bounce=Math.abs(Math.sin(walkPhase*2))*.075*walkBlend;
+   torso.position.y=1.25+bounce;jacket.position.y=1.35+bounce;
+   head.position.y=2.08+bounce*.65;hairCap.position.y=2.19+bounce*.65;
+   beardMesh.position.y=1.91+bounce*.65;nose.position.y=2.04+bounce*.65;
+ }else{
+   for(const limb of [...legPivots,...armPivots]){limb.rotation.x=THREE.MathUtils.lerp(limb.rotation.x,0,Math.min(1,dt*10));}
+   torso.position.y=THREE.MathUtils.lerp(torso.position.y,1.25,Math.min(1,dt*10));
+   jacket.position.y=THREE.MathUtils.lerp(jacket.position.y,1.35,Math.min(1,dt*10));
+   head.position.y=THREE.MathUtils.lerp(head.position.y,2.08,Math.min(1,dt*10));
+   hairCap.position.y=THREE.MathUtils.lerp(hairCap.position.y,2.19,Math.min(1,dt*10));
+   beardMesh.position.y=THREE.MathUtils.lerp(beardMesh.position.y,1.91,Math.min(1,dt*10));
+   nose.position.y=THREE.MathUtils.lerp(nose.position.y,2.04,Math.min(1,dt*10));
+ }
+ const target=inCar?currentCar.position:hero.position;const yaw=inCar?currentCar.rotation.y:hero.rotation.y;const dist=camMode?7:10;
+ const desired=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+ (camMode?4:5.5),target.z-Math.cos(yaw)*dist);
+ camera.position.lerp(desired,.09);camera.lookAt(target.x,target.y+1.3,target.z);
+ marker.rotation.y+=dt*.6;ring.rotation.z+=dt*.8;
+ // soft moving clouds are represented by slow daylight color shift
+ sun.position.x=Math.sin(Date.now()*.00003)*40-35;
+ updateHud();renderer.render(scene,camera);
+ const mc=document.getElementById('minimap'),ctx=mc.getContext('2d');ctx.clearRect(0,0,150,150);ctx.fillStyle='#26343a';ctx.fillRect(0,0,150,150);ctx.fillStyle='#5d6a5b';ctx.fillRect(0,0,150,150);ctx.fillStyle='#414a50';ctx.fillRect(0,65,150,20);ctx.fillRect(65,0,20,150);ctx.fillRect(25,0,12,150);ctx.fillRect(113,0,12,150);ctx.fillRect(0,25,150,12);ctx.fillRect(0,113,150,12);ctx.strokeStyle='#b8b5a5';ctx.lineWidth=1;for(let i=0;i<150;i+=12){ctx.beginPath();ctx.moveTo(i,65);ctx.lineTo(i,85);ctx.stroke();ctx.beginPath();ctx.moveTo(65,i);ctx.lineTo(85,i);ctx.stroke()}const p=inCar?currentCar.position:hero.position;const mx=75+p.x*.48,mz=75+p.z*.48;if(!done){ctx.fillStyle='#b9f05d';ctx.beginPath();ctx.arc(75+marker.position.x*.48,75+marker.position.z*.48,4,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(Math.max(4,Math.min(146,mx)),Math.max(4,Math.min(146,mz)),4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#111';ctx.stroke();
+ if(Math.floor(performance.now()/5000)!==lastSaveTick){lastSaveTick=Math.floor(performance.now()/5000);saveGame()}
+ if(toastT>0&&--toastT===0)toast.style.display='none';
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+loading.style.display='none';say('Добро пожаловать в Район 173. Найди зелёный маркер!');animate();
+</script>
+</body></html>
